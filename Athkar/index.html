@@ -1,0 +1,683 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#0d2137">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="أذكار الصلاة">
+<meta name="description" content="أذكار ما بعد الصلاة - تطبيق تفاعلي بالتسلسل الشرعي الكامل">
+<title>أذكار الصلاة</title>
+
+<!-- PWA Manifest inline -->
+<script>
+const manifest = {
+  name: "أذكار الصلاة",
+  short_name: "أذكار",
+  description: "أذكار ما بعد الصلاة بالتسلسل الشرعي الكامل",
+  start_url: "./",
+  display: "standalone",
+  background_color: "#0d2137",
+  theme_color: "#0d2137",
+  orientation: "portrait",
+  icons: [
+    { src: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' fill='%230d2137' rx='80'/%3E%3Ctext x='256' y='320' text-anchor='middle' font-size='280' fill='%234ade80'%3E☽%3C/text%3E%3C/svg%3E", sizes: "512x512", type: "image/svg+xml" }
+  ]
+};
+const blob = new Blob([JSON.stringify(manifest)], {type:'application/json'});
+const manifestURL = URL.createObjectURL(blob);
+const link = document.createElement('link');
+link.rel = 'manifest'; link.href = manifestURL;
+document.head.appendChild(link);
+</script>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Scheherazade+New:wght@400;700&display=swap" rel="stylesheet">
+
+<style>
+  *, *::before, *::after { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+
+  :root {
+    --bg: #0d2137;
+    --bg2: #0a1a2b;
+    --green: #4ade80;
+    --green-dim: rgba(74,222,128,0.15);
+    --green-border: rgba(74,222,128,0.3);
+    --text: #f0f0e8;
+    --muted: rgba(255,255,255,0.35);
+    --dimmer: rgba(255,255,255,0.12);
+  }
+
+  html, body {
+    height: 100%; width: 100%;
+    overflow: hidden;
+    background: var(--bg2);
+    font-family: 'Amiri', serif;
+    direction: rtl;
+  }
+
+  #app {
+    position: fixed;
+    inset: 0;
+    background: var(--bg);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    cursor: pointer;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  /* Stars background */
+  #stars {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    overflow: hidden;
+  }
+  .star {
+    position: absolute;
+    background: #fff;
+    border-radius: 50%;
+    animation: twinkle var(--dur) ease-in-out infinite;
+    opacity: 0;
+  }
+  @keyframes twinkle {
+    0%,100%{opacity:0} 50%{opacity:var(--op)}
+  }
+
+  /* Progress bar */
+  #progress-wrap {
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 3px;
+    background: rgba(255,255,255,0.08);
+    z-index: 20;
+  }
+  #progress-bar {
+    height: 100%;
+    background: linear-gradient(90deg, var(--green), #22d3ee);
+    transition: width 0.5s cubic-bezier(0.4,0,0.2,1);
+    width: 2%;
+  }
+
+  /* Top bar */
+  #top-bar {
+    position: absolute;
+    top: env(safe-area-inset-top, 12px);
+    top: calc(env(safe-area-inset-top, 0px) + 12px);
+    left: 12px; right: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    z-index: 20;
+    gap: 8px;
+  }
+  #salah-badge {
+    background: var(--green-dim);
+    color: var(--green);
+    border: 0.5px solid var(--green-border);
+    border-radius: 20px;
+    padding: 5px 14px;
+    font-size: 13px;
+    display: flex; align-items: center; gap: 6px;
+    white-space: nowrap;
+  }
+  #live-dot {
+    width: 6px; height: 6px; border-radius: 50%;
+    background: var(--green);
+    animation: blink 1.4s infinite;
+    flex-shrink: 0;
+  }
+  @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.15} }
+  #next-info {
+    font-size: 11px;
+    color: var(--muted);
+    text-align: left;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 140px;
+  }
+
+  /* Salah selector */
+  #salah-row {
+    position: absolute;
+    top: calc(env(safe-area-inset-top, 0px) + 52px);
+    left: 0; right: 0;
+    display: flex;
+    justify-content: center;
+    z-index: 15;
+    padding: 0 10px;
+  }
+  #salah-selector { display: flex; gap: 5px; flex-wrap: wrap; justify-content: center; }
+  .s-btn {
+    background: rgba(255,255,255,0.07);
+    color: rgba(255,255,255,0.5);
+    border: 0.5px solid rgba(255,255,255,0.12);
+    border-radius: 20px;
+    padding: 4px 11px;
+    font-size: 12px;
+    font-family: 'Amiri', serif;
+    cursor: pointer;
+    transition: all 0.2s;
+    -webkit-appearance: none;
+  }
+  .s-btn.active { background: var(--green-dim); color: var(--green); border-color: var(--green-border); }
+  .s-btn.auto { box-shadow: 0 0 0 1px var(--green); }
+
+  /* Main content */
+  #content {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 110px 28px 90px;
+    width: 100%;
+    max-width: 520px;
+    transition: opacity 0.35s ease, transform 0.35s ease;
+  }
+  #content.out { opacity: 0; transform: translateY(-14px); }
+  #content.in  { opacity: 0; transform: translateY(14px); }
+
+  #dhikr-label {
+    font-size: 12px;
+    color: rgba(74,222,128,0.75);
+    letter-spacing: 0.04em;
+    margin-bottom: 22px;
+  }
+  #dhikr-text {
+    font-family: 'Scheherazade New', 'Amiri', serif;
+    font-size: clamp(22px, 5.5vw, 32px);
+    line-height: 2;
+    color: var(--text);
+    font-weight: 700;
+    white-space: pre-line;
+    text-shadow: 0 0 50px rgba(74,222,128,0.12);
+  }
+  #dhikr-source {
+    font-size: 11px;
+    color: rgba(255,255,255,0.25);
+    margin-top: 14px;
+  }
+  #counter-wrap {
+    margin-top: 30px;
+    display: flex; flex-direction: column; align-items: center; gap: 5px;
+  }
+  #counter-num {
+    font-family: 'Amiri', serif;
+    font-size: clamp(64px, 18vw, 88px);
+    font-weight: 700;
+    color: #fff;
+    line-height: 1;
+    transition: transform 0.1s;
+  }
+  #counter-num.pulse { transform: scale(0.9); }
+  #counter-label { font-size: 12px; color: var(--muted); }
+
+  /* Dots */
+  #dots {
+    position: absolute;
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 18px);
+    left: 0; right: 0;
+    display: flex; justify-content: center; gap: 5px;
+    flex-wrap: wrap;
+    padding: 0 20px;
+    z-index: 10;
+  }
+  .dot {
+    width: 5px; height: 5px;
+    border-radius: 50%;
+    background: rgba(255,255,255,0.17);
+    transition: all 0.3s;
+    flex-shrink: 0;
+  }
+  .dot.done { background: rgba(74,222,128,0.4); }
+  .dot.now  { background: var(--green); width: 18px; border-radius: 3px; }
+
+  /* Ripple */
+  .ripple {
+    position: absolute;
+    border-radius: 50%;
+    background: rgba(74,222,128,0.1);
+    transform: scale(0);
+    animation: rip 0.6s ease-out forwards;
+    pointer-events: none;
+    z-index: 5;
+  }
+  @keyframes rip { to { transform: scale(5); opacity: 0; } }
+
+  /* Loading */
+  #loading {
+    display: flex; flex-direction: column; align-items: center;
+    gap: 16px; text-align: center; padding: 30px;
+  }
+  .spinner {
+    width: 40px; height: 40px;
+    border: 2px solid rgba(74,222,128,0.2);
+    border-top-color: var(--green);
+    border-radius: 50%;
+    animation: spin 0.85s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  #loading p { font-size: 16px; color: rgba(255,255,255,0.6); }
+  #geo-msg { font-size: 13px; color: rgba(255,160,80,0.85); max-width: 280px; line-height: 1.6; }
+  #manual-wrap { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; margin-top: 4px; }
+
+  /* Complete */
+  #complete {
+    display: none; flex-direction: column; align-items: center;
+    gap: 16px; text-align: center; padding: 40px;
+  }
+  #complete .moon { font-size: 52px; }
+  #complete h2 { font-size: 30px; color: var(--green); }
+  #complete p  { font-size: 16px; color: var(--muted); }
+  #restart-btn {
+    margin-top: 8px;
+    background: var(--green-dim);
+    color: var(--green);
+    border: 1px solid var(--green-border);
+    border-radius: 28px;
+    padding: 11px 32px;
+    font-family: 'Amiri', serif;
+    font-size: 17px;
+    cursor: pointer;
+    -webkit-appearance: none;
+  }
+
+  /* Tap hint */
+  #tap-hint {
+    position: absolute;
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 48px);
+    left: 0; right: 0;
+    text-align: center;
+    font-size: 11px;
+    color: rgba(255,255,255,0.17);
+    pointer-events: none;
+    animation: ph 2.5s infinite;
+  }
+  @keyframes ph { 0%,100%{opacity:0.4} 50%{opacity:1} }
+
+  /* Install prompt */
+  #install-bar {
+    position: absolute;
+    bottom: 0; left: 0; right: 0;
+    background: rgba(13,33,55,0.97);
+    border-top: 0.5px solid var(--green-border);
+    padding: 12px 20px calc(env(safe-area-inset-bottom,0px) + 12px);
+    display: none;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    z-index: 100;
+  }
+  #install-bar p { font-size: 13px; color: rgba(255,255,255,0.7); flex: 1; }
+  #install-btn {
+    background: var(--green-dim); color: var(--green);
+    border: 0.5px solid var(--green-border);
+    border-radius: 20px; padding: 6px 16px;
+    font-family: 'Amiri', serif; font-size: 13px; cursor: pointer;
+    white-space: nowrap; -webkit-appearance: none;
+  }
+  #install-close { color: var(--muted); cursor: pointer; font-size: 18px; flex-shrink: 0; }
+</style>
+</head>
+<body>
+
+<div id="app">
+  <div id="stars"></div>
+  <div id="progress-wrap"><div id="progress-bar"></div></div>
+
+  <div id="top-bar">
+    <div id="salah-badge"><div id="live-dot"></div><span id="salah-name">جاري التحديد...</span></div>
+    <div id="next-info"></div>
+  </div>
+
+  <div id="salah-row">
+    <div id="salah-selector">
+      <button class="s-btn" onclick="setSalah('fajr',event)">فجر</button>
+      <button class="s-btn" onclick="setSalah('dhuhr',event)">ظهر</button>
+      <button class="s-btn" onclick="setSalah('asr',event)">عصر</button>
+      <button class="s-btn" onclick="setSalah('maghrib',event)">مغرب</button>
+      <button class="s-btn" onclick="setSalah('isha',event)">عشاء</button>
+    </div>
+  </div>
+
+  <div id="loading">
+    <div class="spinner"></div>
+    <p>تحديد وقت الصلاة...</p>
+    <div id="geo-msg"></div>
+    <div id="manual-wrap"></div>
+  </div>
+
+  <div id="content" style="display:none">
+    <div id="dhikr-label"></div>
+    <div id="dhikr-text"></div>
+    <div id="dhikr-source"></div>
+    <div id="counter-wrap">
+      <div id="counter-num"></div>
+      <div id="counter-label"></div>
+    </div>
+  </div>
+
+  <div id="complete">
+    <div class="moon">🌙</div>
+    <h2>تمت الأذكار</h2>
+    <p>جزاك الله خيراً</p>
+    <button id="restart-btn" onclick="restart()">إعادة البدء</button>
+  </div>
+
+  <div id="dots"></div>
+  <div id="tap-hint">انقر في أي مكان للمتابعة</div>
+
+  <div id="install-bar">
+    <p>أضف التطبيق للشاشة الرئيسية للوصول السريع</p>
+    <button id="install-btn" onclick="doInstall()">تثبيت</button>
+    <span id="install-close" onclick="closeInstall()">✕</span>
+  </div>
+</div>
+
+<script>
+// ── Data ──────────────────────────────────────────────────────────────────────
+const BASE = [
+  { text:'أَسْتَغْفِرُ اللهَ', count:3, label:'الاستغفار', source:'رواه مسلم' },
+  { text:'اللَّهُمَّ أَنْتَ السَّلَامُ وَمِنْكَ السَّلَامُ،\nتَبَارَكْتَ يَا ذَا الْجَلَالِ وَالْإِكْرَامِ', count:1, label:'دعاء السلام', source:'رواه مسلم' },
+  { text:'لَا إِلَهَ إِلَّا اللهُ وَحْدَهُ لَا شَرِيكَ لَهُ،\nلَهُ الْمُلْكُ وَلَهُ الْحَمْدُ وَهُوَ عَلَى كُلِّ شَيْءٍ قَدِيرٌ،\nاللَّهُمَّ لَا مَانِعَ لِمَا أَعْطَيْتَ،\nوَلَا مُعْطِيَ لِمَا مَنَعْتَ،\nوَلَا يَنْفَعُ ذَا الْجَدِّ مِنْكَ الْجَدُّ', count:1, label:'التهليل والثناء', source:'متفق عليه' },
+  { text:'لَا إِلَهَ إِلَّا اللهُ وَحْدَهُ لَا شَرِيكَ لَهُ،\nلَهُ الْمُلْكُ وَلَهُ الْحَمْدُ وَهُوَ عَلَى كُلِّ شَيْءٍ قَدِيرٌ،\nلَا حَوْلَ وَلَا قُوَّةَ إِلَّا بِاللهِ،\nلَا إِلَهَ إِلَّا اللهُ وَلَا نَعْبُدُ إِلَّا إِيَّاهُ،\nلَهُ النِّعْمَةُ وَلَهُ الْفَضْلُ وَلَهُ الثَّنَاءُ الْحَسَنُ،\nلَا إِلَهَ إِلَّا اللهُ مُخْلِصِينَ لَهُ الدِّينَ وَلَوْ كَرِهَ الْكَافِرُونَ', count:1, label:'التهليل المفصّل', source:'رواه مسلم' },
+  { text:'سُبْحَانَ اللهِ', count:33, label:'التسبيح', source:'متفق عليه' },
+  { text:'الْحَمْدُ للهِ', count:33, label:'التحميد', source:'متفق عليه' },
+  { text:'اللهُ أَكْبَرُ', count:33, label:'التكبير', source:'متفق عليه' },
+  { text:'لَا إِلَهَ إِلَّا اللهُ وَحْدَهُ لَا شَرِيكَ لَهُ،\nلَهُ الْمُلْكُ وَلَهُ الْحَمْدُ وَهُوَ عَلَى كُلِّ شَيْءٍ قَدِيرٌ', count:1, label:'ختام المائة', source:'متفق عليه' },
+  { text:'﴿اللَّهُ لَا إِلَهَ إِلَّا هُوَ الْحَيُّ الْقَيُّومُ لَا تَأْخُذُهُ سِنَةٌ وَلَا نَوْمٌ لَّهُ مَا فِي السَّمَاوَاتِ وَمَا فِي الْأَرْضِ مَن ذَا الَّذِي يَشْفَعُ عِندَهُ إِلَّا بِإِذْنِهِ يَعْلَمُ مَا بَيْنَ أَيْدِيهِمْ وَمَا خَلْفَهُمْ وَلَا يُحِيطُونَ بِشَيْءٍ مِّنْ عِلْمِهِ إِلَّا بِمَا شَاءَ وَسِعَ كُرْسِيُّهُ السَّمَاوَاتِ وَالْأَرْضَ وَلَا يَئُودُهُ حِفْظُهُمَا وَهُوَ الْعَلِيُّ الْعَظِيمُ﴾', count:1, label:'آية الكرسي', source:'البقرة: 255' },
+];
+const ME_EXTRA = { text:'لَا إِلَهَ إِلَّا اللهُ وَحْدَهُ لَا شَرِيكَ لَهُ،\nلَهُ الْمُلْكُ وَلَهُ الْحَمْدُ،\nيُحْيِي وَيُمِيتُ،\nوَهُوَ عَلَى كُلِّ شَيْءٍ قَدِيرٌ', count:10, label:'ذكر الفجر والمغرب', source:'رواه الترمذي' };
+const SUR1 = { text:'﴿قُلْ هُوَ اللَّهُ أَحَدٌ﴾\n﴿قُلْ أَعُوذُ بِرَبِّ الْفَلَقِ﴾\n﴿قُلْ أَعُوذُ بِرَبِّ النَّاسِ﴾', count:1, label:'المعوذات', source:'رواه أبو داود' };
+const SUR3 = {...SUR1, count:3, label:'المعوذات ثلاثاً'};
+const KEYS = ['fajr','dhuhr','asr','maghrib','isha'];
+const NAMES = {fajr:'الفجر',dhuhr:'الظهر',asr:'العصر',maghrib:'المغرب',isha:'العشاء'};
+
+function buildAzkar(s) {
+  let list = [...BASE];
+  const me = s==='fajr'||s==='maghrib';
+  if(me) list.splice(4,0,ME_EXTRA);
+  list.push(me?SUR3:SUR1);
+  return list.map(a=>({...a,remaining:a.count}));
+}
+
+// ── Prayer time calc ──────────────────────────────────────────────────────────
+function toRad(d){return d*Math.PI/180;}
+function julianDay(date){
+  let Y=date.getFullYear(),M=date.getMonth()+1,D=date.getDate();
+  if(M<=2){Y--;M+=12;}
+  const A=Math.floor(Y/100),B=2-A+Math.floor(A/4);
+  return Math.floor(365.25*(Y+4716))+Math.floor(30.6001*(M+1))+D+B-1524.5;
+}
+function calcPrayerTimes(lat,lng,date){
+  const JD=julianDay(date), D=JD-2451545.0;
+  const g=(357.529+0.98560028*D)%360;
+  const q=(280.459+0.98564736*D)%360;
+  const L=(q+1.915*Math.sin(toRad(g))+0.020*Math.sin(toRad(2*g)))%360;
+  const e=23.439-0.00000036*D;
+  const RA=Math.atan2(Math.cos(toRad(e))*Math.sin(toRad(L)),Math.cos(toRad(L)))*180/Math.PI/15;
+  const d=Math.asin(Math.sin(toRad(e))*Math.sin(toRad(L)))*180/Math.PI;
+  const EqT=(q/15-((RA%24)+24)%24)*60;
+  const transit=12-lng/15-EqT/60;
+  function ha(alt){
+    const num=Math.sin(toRad(alt))-Math.sin(toRad(lat))*Math.sin(toRad(d));
+    const den=Math.cos(toRad(lat))*Math.cos(toRad(d));
+    if(Math.abs(den)<1e-10||Math.abs(num/den)>1)return null;
+    return Math.acos(num/den)*180/Math.PI/15;
+  }
+  const fh=ha(-18), sh=ha(-17), sunH=ha(-0.8333);
+  const asrT=Math.atan2(1,Math.tan(Math.abs(toRad(lat-d)))+1)*180/Math.PI/15;
+  const tz=date.getTimezoneOffset()/-60;
+  function loc(h){return h!=null?h+tz:null;}
+  return {fajr:loc(fh!=null?transit-fh:null), dhuhr:loc(transit), asr:loc(transit+asrT), maghrib:loc(sunH!=null?transit+sunH:null), isha:loc(sh!=null?transit+sh:null)};
+}
+function tMin(h){return h!=null?Math.round(((h*60)%1440+1440)%1440):null;}
+function minStr(m){if(m==null)return '--:--';m=((m%1440)+1440)%1440;return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');}
+function getCurrentSalah(times){
+  const now=new Date(), nm=now.getHours()*60+now.getMinutes();
+  let best=null, bestDiff=Infinity;
+  for(const k of KEYS){
+    const t=tMin(times[k]); if(t==null)continue;
+    const diff=nm-t; if(diff>=0&&diff<bestDiff){bestDiff=diff;best=k;}
+  }
+  return best||'isha';
+}
+function getNextInfo(times,current){
+  const idx=KEYS.indexOf(current), next=KEYS[(idx+1)%5];
+  const t=tMin(times[next]); if(t==null)return '';
+  const nm=new Date().getHours()*60+new Date().getMinutes();
+  let diff=t-nm; if(diff<0)diff+=1440;
+  const h=Math.floor(diff/60),m=diff%60;
+  return NAMES[next]+' '+(h>0?'بعد '+h+'س '+m+'د':'بعد '+m+' دقيقة');
+}
+
+// ── State ─────────────────────────────────────────────────────────────────────
+let salahType='fajr', azkar=[], stepIdx=0, remaining=0, animating=false, totalSteps=0;
+let prayerTimes={}, detectedSalah=null;
+let deferredInstall=null;
+
+// ── Stars ─────────────────────────────────────────────────────────────────────
+(function createStars(){
+  const el=document.getElementById('stars');
+  for(let i=0;i<60;i++){
+    const s=document.createElement('div'); s.className='star';
+    const size=Math.random()*2+0.5;
+    s.style.cssText=`width:${size}px;height:${size}px;top:${Math.random()*100}%;left:${Math.random()*100}%;--dur:${2+Math.random()*4}s;--op:${0.3+Math.random()*0.5};animation-delay:${Math.random()*4}s;`;
+    el.appendChild(s);
+  }
+})();
+
+// ── UI helpers ────────────────────────────────────────────────────────────────
+function updateTopBar(){
+  document.getElementById('salah-name').textContent='بعد صلاة '+NAMES[salahType];
+  document.getElementById('next-info').textContent=getNextInfo(prayerTimes,salahType);
+  document.querySelectorAll('.s-btn').forEach((b,i)=>{
+    b.classList.toggle('active',KEYS[i]===salahType);
+    b.classList.toggle('auto',KEYS[i]===detectedSalah);
+  });
+}
+
+function startAzkar(){
+  document.getElementById('loading').style.display='none';
+  document.getElementById('complete').style.display='none';
+  document.getElementById('content').style.display='flex';
+  document.getElementById('tap-hint').style.display='block';
+  azkar=buildAzkar(salahType);
+  stepIdx=0; totalSteps=azkar.length; animating=false;
+  renderStep();
+}
+
+function renderStep(){
+  const s=azkar[stepIdx];
+  remaining=s.remaining;
+  document.getElementById('dhikr-label').textContent=s.label;
+  document.getElementById('dhikr-text').textContent=s.text;
+  document.getElementById('dhikr-source').textContent=s.source;
+  document.getElementById('counter-num').textContent=remaining;
+  document.getElementById('counter-label').textContent=remaining===1?'مرة واحدة':'مرة متبقية';
+  updateProgress(); renderDots();
+}
+
+function updateProgress(){
+  const within=(azkar[stepIdx].count-remaining)/azkar[stepIdx].count;
+  const pct=((stepIdx+within)/totalSteps)*100;
+  document.getElementById('progress-bar').style.width=Math.max(2,pct)+'%';
+}
+
+function renderDots(){
+  const el=document.getElementById('dots'); el.innerHTML='';
+  azkar.forEach((_,i)=>{
+    const d=document.createElement('div');
+    d.className='dot'+(i<stepIdx?' done':i===stepIdx?' now':'');
+    el.appendChild(d);
+  });
+}
+
+function ripple(e){
+  const app=document.getElementById('app'), rect=app.getBoundingClientRect();
+  const x=(e.touches?e.touches[0].clientX:e.clientX)-rect.left;
+  const y=(e.touches?e.touches[0].clientY:e.clientY)-rect.top;
+  const size=Math.max(rect.width,rect.height)*1.2;
+  const r=document.createElement('div'); r.className='ripple';
+  r.style.cssText=`left:${x-size/2}px;top:${y-size/2}px;width:${size}px;height:${size}px;`;
+  app.appendChild(r); setTimeout(()=>r.remove(),620);
+}
+
+function vibrate(t){ try{if(navigator.vibrate)navigator.vibrate(t==='s'?15:70);}catch(e){} }
+
+function advance(e){
+  if(animating)return;
+  ripple(e);
+  const cn=document.getElementById('counter-num');
+  cn.classList.add('pulse'); setTimeout(()=>cn.classList.remove('pulse'),110);
+  remaining--; azkar[stepIdx].remaining=remaining; updateProgress();
+  if(remaining>0){
+    vibrate('s');
+    cn.textContent=remaining;
+    document.getElementById('counter-label').textContent=remaining===1?'مرة واحدة':'مرة متبقية';
+  } else {
+    vibrate('l'); stepIdx++;
+    if(stepIdx>=totalSteps){ showComplete(); return; }
+    animating=true;
+    const c=document.getElementById('content');
+    c.classList.add('out');
+    setTimeout(()=>{
+      azkar[stepIdx].remaining=azkar[stepIdx].count;
+      renderStep();
+      c.style.opacity='0'; c.style.transform='translateY(14px)';
+      c.classList.remove('out');
+      requestAnimationFrame(()=>requestAnimationFrame(()=>{
+        c.style.transition='opacity 0.35s ease,transform 0.35s ease';
+        c.style.opacity='1'; c.style.transform='translateY(0)';
+        setTimeout(()=>{animating=false;},360);
+      }));
+    },350);
+  }
+  document.getElementById('tap-hint').style.display='none';
+}
+
+function showComplete(){
+  document.getElementById('content').style.display='none';
+  document.getElementById('complete').style.display='flex';
+  document.getElementById('tap-hint').style.display='none';
+  document.getElementById('progress-bar').style.width='100%';
+  renderDots();
+}
+
+function restart(){
+  azkar=buildAzkar(salahType);
+  stepIdx=0; animating=false;
+  document.getElementById('complete').style.display='none';
+  document.getElementById('content').style.display='flex';
+  document.getElementById('tap-hint').style.display='block';
+  renderStep();
+}
+
+function setSalah(type,e){
+  e.stopPropagation();
+  salahType=type;
+  updateTopBar();
+  startAzkar();
+}
+
+// ── Geo & prayer detection ────────────────────────────────────────────────────
+function initWithCoords(lat,lng){
+  prayerTimes=calcPrayerTimes(lat,lng,new Date());
+  detectedSalah=getCurrentSalah(prayerTimes);
+  salahType=detectedSalah;
+  updateTopBar();
+  startAzkar();
+}
+
+function showManual(msg){
+  const gm=document.getElementById('geo-msg'); gm.textContent=msg;
+  document.querySelector('#loading p').textContent='اختر الصلاة الحالية:';
+  document.querySelector('.spinner').style.display='none';
+  const mw=document.getElementById('manual-wrap');
+  KEYS.forEach(k=>{
+    const b=document.createElement('button'); b.className='s-btn'; b.textContent=NAMES[k];
+    b.onclick=(e)=>{e.stopPropagation();salahType=k;detectedSalah=null;updateTopBar();startAzkar();};
+    mw.appendChild(b);
+  });
+}
+
+(function tryGeo(){
+  if(!navigator.geolocation){showManual('المتصفح لا يدعم تحديد الموقع');return;}
+  navigator.geolocation.getCurrentPosition(
+    p=>initWithCoords(p.coords.latitude,p.coords.longitude),
+    err=>{
+      const msgs={1:'يرجى السماح بالوصول للموقع، أو اختر الصلاة يدوياً',2:'تعذّر تحديد موقعك',3:'انتهت مهلة تحديد الموقع'};
+      showManual(msgs[err.code]||'تعذّر تحديد موقعك');
+    },
+    {timeout:7000,maximumAge:600000,enableHighAccuracy:false}
+  );
+})();
+
+// ── Events ────────────────────────────────────────────────────────────────────
+const app=document.getElementById('app');
+function handleTap(e){
+  if(e.target.closest('#salah-selector')||e.target.closest('#manual-wrap')||e.target.id==='restart-btn'||e.target.closest('#install-bar'))return;
+  if(document.getElementById('loading').style.display!=='none')return;
+  if(document.getElementById('complete').style.display==='flex')return;
+  advance(e);
+}
+app.addEventListener('click',handleTap);
+app.addEventListener('touchend',e=>{e.preventDefault();handleTap(e);},{passive:false});
+
+// Prevent double-tap zoom
+let lastTap=0;
+app.addEventListener('touchstart',e=>{
+  const now=Date.now();
+  if(now-lastTap<350)e.preventDefault();
+  lastTap=now;
+},{passive:false});
+
+// Keep screen awake
+(async()=>{
+  try{
+    if('wakeLock' in navigator){
+      await navigator.wakeLock.request('screen');
+    }
+  }catch(e){}
+})();
+
+// ── PWA Install ───────────────────────────────────────────────────────────────
+window.addEventListener('beforeinstallprompt',e=>{
+  e.preventDefault(); deferredInstall=e;
+  setTimeout(()=>{ document.getElementById('install-bar').style.display='flex'; },3000);
+});
+function doInstall(){ if(deferredInstall){deferredInstall.prompt();deferredInstall.userChoice.then(()=>{closeInstall();});} }
+function closeInstall(){ document.getElementById('install-bar').style.display='none'; }
+
+// iOS install hint
+const isIOS=/iphone|ipad|ipod/i.test(navigator.userAgent)&&!window.navigator.standalone;
+if(isIOS){
+  setTimeout(()=>{
+    const bar=document.getElementById('install-bar');
+    bar.querySelector('p').textContent='لإضافة التطبيق: اضغط على زر المشاركة ← "إضافة للشاشة الرئيسية"';
+    bar.querySelector('#install-btn').style.display='none';
+    bar.style.display='flex';
+  },3000);
+}
+
+// Service Worker for offline use
+if('serviceWorker' in navigator){
+  const sw=`
+    const CACHE='azkar-v1';
+    const FILES=['./'];
+    self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES))));
+    self.addEventListener('fetch',e=>e.respondWith(caches.match(e.request).then(r=>r||fetch(e.request).catch(()=>caches.match('./')))));
+  `;
+  const blob=new Blob([sw],{type:'application/javascript'});
+  navigator.serviceWorker.register(URL.createObjectURL(blob)).catch(()=>{});
+}
+</script>
+</body>
+</html>
